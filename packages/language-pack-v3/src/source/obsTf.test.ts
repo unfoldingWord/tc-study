@@ -356,6 +356,20 @@ Selesai.
       expect(parseObsTf(idFiles({ 'obs_story_1.md': unknown }), 'unfoldingWord/id/obs-tf', idObs, 'id').errors.join('\n')).toContain('is not a heading of a list or a block')
     })
 
+    test('the reviewed correspondence of the English manual also holds for the Indonesian one (story 21 headers, a typo in story 44)', () => {
+      // id_obs-tf v0.2.0 follows en_obs-tf: two headers (21-13, 21-14) for the three frames of obs, and 43-03 for 44-03.
+      const s21 = idStory.replace(/01-01/g, '21-13').replace(/01-02/g, '21-14').replace('(21-13, 21-14)', '(21-14, 21-15)')
+      const r21 = parseObsTf(idFiles({ 'obs_story_21.md': s21 }), 'unfoldingWord/id/obs-tf', [obsStory(21, [[13, 'Beginilah Allah menciptakan.'], [14, ''], [15, 'Dan itu baik.']], '21. Mesias', 'x')], 'id')
+      expect(r21.errors.filter((e) => e.includes('story 21'))).toEqual([])
+      expect(r21.model.questions.find((x) => x.story === 21 && x.list === 'discourse')!.frames).toEqual([2114, 2115])
+      expect(r21.model.questions.find((q) => q.story === 21 && q.list === 'observation')!.frames).toEqual([2113])
+      expect(r21.warnings.some((w) => w.includes('story 21') && w.includes('text differs'))).toBe(false)
+      const s44 = idStory.replace(/01-01/g, '44-03').replace(/01-02/g, '44-04').replace('(44-03, 44-04)', '(43-03, 44-04)')
+      const r44 = parseObsTf(idFiles({ 'obs_story_44.md': s44 }), 'unfoldingWord/id/obs-tf', [obsStory(44, [[3, 'Beginilah Allah menciptakan.'], [4, 'Dan itu baik.']], '44. x', 'x')], 'id')
+      expect(r44.errors.filter((e) => e.includes('story 44'))).toEqual([])
+      expect(r44.model.questions.find((x) => x.story === 44 && x.list === 'discourse')!.refText).toBe('43-03, 44-04')
+    })
+
     test('a first-level heading that no block uses is an error; a language with no headings is an error', () => {
       const bad = idStory.replace('# Kesimpulan', '# Lain')
       expect(parseObsTf(idFiles({ 'obs_story_1.md': bad }), 'unfoldingWord/id/obs-tf', idObs, 'id').errors.join('\n')).toContain('the first-level heading "Lain" is not known')

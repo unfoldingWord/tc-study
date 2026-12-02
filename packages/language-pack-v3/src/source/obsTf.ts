@@ -29,6 +29,9 @@ const CORRESPONDENCE: Record<number, Record<string, number[]>> = { 21: { '21-13'
 /** The reviewed typos of a reference (story 44, discourse question 2). */
 const LABEL_FIXES: Record<number, Record<string, string>> = { 44: { '43-03': '44-03' } }
 
+/** The manuals the reviewed corrections above were checked against: `en` (en_obs-tf v4) and `id` (id_obs-tf v0.2.0, rewritten in the en_obs-tf structure). */
+const reviewedManual = (lang: string): boolean => lang === 'en' || lang === 'id'
+
 export type ObsTfResult = { model: ObsTfModel; errors: string[]; warnings: string[] }
 
 const pad = (n: number): string => String(n).padStart(2, '0')
@@ -182,7 +185,7 @@ export function parseObsTf(files: ReadonlyMap<string, string>, res: string, obs:
     const tfFrames: { label: string; text: string }[] = []
     const kOf: Record<string, number> = {}
     const nextK = (part: string): number => (kOf[part] = (kOf[part] ?? 0) + 1)
-    const fixes = lang === 'en' ? LABEL_FIXES[n] ?? {} : {}
+    const fixes = reviewedManual(lang) ? LABEL_FIXES[n] ?? {} : {}
     let title = ''
     let ref = ''
     let introTitle = 'Introduction'
@@ -384,7 +387,7 @@ export function parseObsTf(files: ReadonlyMap<string, string>, res: string, obs:
     closeBlock()
 
     // The frames of the story against the obs story's (checks 1, 2, 5, 6).
-    const corr = lang === 'en' ? CORRESPONDENCE[n] : undefined
+    const corr = reviewedManual(lang) ? CORRESPONDENCE[n] : undefined
     const labelIds = (label: string): number[] => corr?.[label] ?? [frameIdOf(label) ?? -1]
     let storyInTf = false
     if (st === undefined) {
