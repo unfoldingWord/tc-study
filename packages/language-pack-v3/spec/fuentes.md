@@ -161,9 +161,9 @@ The sample also lists other resources (Berean Standard Bible `Worldview/en/bsb`,
 | Source | Version or release | License | What it gives | Table | Status |
 | --- | --- | --- | --- | --- | --- |
 | OBS-TF (`unfoldingWord/en_obs-tf`) | v4 (Door43 production, 50 stories) | CC BY-SA 4.0 | The Five Movements session of each story: questions, translation terms, shared blocks, framing text | `tf-parts`, `tf-questions`, `tf-terms`, `tf-shared`, `tf-frames`, `tf-framework` | built (staging) |
-| OBS-TF Indonesian (`unfoldingWord/id_obs-tf`) | v0.1.0 (tag; commit `f0219a72`; 16 of 50 stories) | CC BY-SA 4.0 (its manifest) | The same, converted from Indonesian PDFs into Door43 markdown; the frames, titles and images are the `obs` unit's (`bahtraku/id_obs`) | the same | draft |
+| OBS-TF Indonesian (`unfoldingWord/id_obs-tf`) | v0.2.0 (tag; commit `79e8e3e3`; all 50 stories) | CC BY-SA 4.0 (its manifest) | The same, in the format of en_obs-tf (v0.1.0 had 16 stories converted from PDFs); the frames, titles and images are the `obs` unit's (`bahtraku/id_obs`) | the same | draft |
 
 The credit line is «unfoldingWord and Formation Stories». The method's framing text (`overview.md`) follows the license
 of the manual: Abel said on 2026-11-17 that the license is open and to go on («La licencia es abierta, puedes seguir
 trabajando»). The frames, titles and images are not taken from here but from `obs` (`en_obs` v9). A derived work never
-carries the unfoldingWord® mark. `id_obs-tf` (latest, 16 stories, no release) is not read until it has a release.
+carries the unfoldingWord® mark. `id_obs-tf` is read only at a release tag (v0.2.0).
