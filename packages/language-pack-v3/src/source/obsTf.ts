@@ -182,7 +182,7 @@ export function parseObsTf(files: ReadonlyMap<string, string>, res: string, obs:
     const tfFrames: { label: string; text: string }[] = []
     const kOf: Record<string, number> = {}
     const nextK = (part: string): number => (kOf[part] = (kOf[part] ?? 0) + 1)
-    const fixes = lang === 'en' ? LABEL_FIXES[n] ?? {} : {}
+    const fixes = lang === 'en' || lang === 'id' ? LABEL_FIXES[n] ?? {} : {}
     let title = ''
     let ref = ''
     let introTitle = 'Introduction'
@@ -384,7 +384,7 @@ export function parseObsTf(files: ReadonlyMap<string, string>, res: string, obs:
     closeBlock()
 
     // The frames of the story against the obs story's (checks 1, 2, 5, 6).
-    const corr = lang === 'en' ? CORRESPONDENCE[n] : undefined
+    const corr = lang === 'en' || lang === 'id' ? CORRESPONDENCE[n] : undefined
     const labelIds = (label: string): number[] => corr?.[label] ?? [frameIdOf(label) ?? -1]
     let storyInTf = false
     if (st === undefined) {
