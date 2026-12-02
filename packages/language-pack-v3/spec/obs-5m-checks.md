@@ -81,13 +81,14 @@ Warn (the build goes on and the report lists each one):
 
 The reference reader is `src/source/obsTf.ts` (`parseObsTf`); it reads no disk and no network, and the same files give the
 same model. The headings are those of the language: `OBS_TF_HEADINGS` has the English ones (`en_obs-tf`) and the Indonesian ones
-(`id_obs-tf`, a conversion of PDFs: some headings come in two wordings, with another case or hyphenation, and a title split in two
-by the conversion is joined). A heading matches a text when it starts with it, ignoring case, accents, hyphens and spacing. A
+(`id_obs-tf`: v0.2.0, 50 stories in the structure of `en_obs-tf` with Indonesian headings; some headings come in two wordings, with another case or
+hyphenation, left from its v0.1.0 conversion of PDFs, and a title split in two is joined). A heading matches a text when it starts with it, ignoring case, accents, hyphens and spacing. A
 language with no table of headings is an error, not a guess. A third-level heading that no list and no block of the language uses is an error too
 (it would lose its questions without a word), with one exception: inside the list of observation questions or of terms, one that the
 conversion turned into a heading (a line of an answer) is the text of the question or term before it, and the report says so. The headings
 of the Indonesian manual include the wordings of its conversion (`Penafsiran Alkitab(iah)`, `Interpretasi Alkitab`, `Percakapan Teologis`,
-and the misspellings `Terjemahan` and `Diskurus` for `Penerjemahan` and `Diskursus`). The rest of this section is written for the English manual; the
+and the misspellings `Terjemahan` and `Diskurus` for `Penerjemahan` and `Diskursus`). The reviewed corrections of frame labels (`CORRESPONDENCE`, `LABEL_FIXES`) apply to `en` and `id`: id_obs-tf v0.2.0 has the same
+21-13/21-14 split in story 21 and the same 43-03 label in story 44; recheck them if a later id release changes story 21. The rest of this section is written for the English manual; the
 Indonesian one differs only where it says so.
 
 - **Files.** `obs_story_{N}.md` for each story present (the coverage is the stories read), `transclusions/{name}.md`, and

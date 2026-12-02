@@ -292,14 +292,14 @@ export function optionsFromArgs(argv: string[], sources: TopicSource[] = pins())
   if (obsTfDir !== undefined) {
     if (!existsSync(obsTfDir) || !statSync(obsTfDir).isDirectory()) throw new UsageError(`--obs-tf: ${obsTfDir} is not a directory`)
     if (!readdirSync(obsTfDir).some((f) => /^obs_story_\d+\.md$/.test(f))) throw new UsageError(`--obs-tf: ${obsTfDir} has no obs_story_N.md file`)
-    if (!/^v[0-9]+(\.[0-9]+)*$/.test(obsTfRelease!)) throw new UsageError(`--obs-tf-release ${JSON.stringify(obsTfRelease)} is not a release tag (v4, v0.1.0)`)
+    if (!/^v[0-9]+(\.[0-9]+)*$/.test(obsTfRelease!)) throw new UsageError(`--obs-tf-release ${JSON.stringify(obsTfRelease)} is not a release tag (v4, v0.2.0)`)
   }
 
   return { list, originals, parts, out, books, registry: flags.get('registry'), revision, revisionCommon, revisionLang, previousCommon, previousLang, common, built, publisher, mapLang, mapList, bookNames, topics, aligned: flags.has('aligned'), signKey: flags.get('sign-key'), taConfig, roleHints, ...(obsTfDir === undefined ? {} : { obsTf: { dir: obsTfDir, release: obsTfRelease! } }) }
 }
 
-/** The credit of the Indonesian manual: the unfoldingWord conversion of the Indonesian PDFs into Door43 markdown (its manifest says CC BY-SA 4.0). */
-const ID_OBS_TF_ATTRIBUTION = 'unfoldingWord and Formation Stories. Indonesian text: unfoldingWord/id_obs-tf (Indonesian Five Movements PDFs converted to Door43 markdown), CC BY-SA 4.0'
+/** The credit of the Indonesian manual, from the README and manifest of id_obs-tf v0.2.0: converted from the Indonesian Five Movements Word documents, with text improvements merged from bahtraku/id_obs_tf (its manifest says CC BY-SA 4.0). */
+const ID_OBS_TF_ATTRIBUTION = 'unfoldingWord and Formation Stories. Indonesian text: unfoldingWord/id_obs-tf, converted from the Indonesian Five Movements Word documents into en_obs-tf-compatible markdown, with text improvements merged from bahtraku/id_obs_tf, CC BY-SA 4.0'
 
 /** The files of the OBS Theological Formation manual in `dir` that the reader uses: `obs_story_N.md` and `transclusions/*.md`. */
 function obsTfFiles(dir: string): Map<string, string> {
