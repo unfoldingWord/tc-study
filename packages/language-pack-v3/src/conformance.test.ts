@@ -36,7 +36,7 @@ const readWith = (name: string): Promise<unknown> => {
   return outputOfFile(name, bytesOf(join(TESTS_DIR, name)), trustedKeys === undefined ? {} : { trustedKeys })
 }
 const outputOf = async (name: string): Promise<Out> => (await readWith(name)) as Out
-const expectedOf = (name: string): unknown => JSON.parse(readFileSync(join(TESTS_DIR, name.replace(/\.(seg|tcpack|basemap)$/, '.expected.json')), 'utf8'))
+const expectedOf = (name: string): unknown => JSON.parse(readFileSync(join(TESTS_DIR, name.replace(/\.(seg|tcpack|basemap|roads)$/, '.expected.json')), 'utf8'))
 
 const FILES = caseFilesOn(TESTS_DIR)
 
@@ -57,6 +57,40 @@ describe('the case files', () => {
       'entero-fuera-de-rango/header.seg',
       'idioma-parcial/map-core.seg',
       'macula-v2/orig-rut.seg',
+      'mapas/caminos-anidado-de-mas.roads',
+      'mapas/caminos-bbox-de-3.roads',
+      'mapas/caminos-bbox-invertido.roads',
+      'mapas/caminos-borde-dentro.roads',
+      'mapas/caminos-bytes-de-mas.roads',
+      'mapas/caminos-clave-extra.roads',
+      'mapas/caminos-columnas-de-largo-distinto.roads',
+      'mapas/caminos-cortado.roads',
+      'mapas/caminos-cuerpo-no-es-mapa.roads',
+      'mapas/caminos-inflado-de-mas.roads',
+      'mapas/caminos-km-0.roads',
+      'mapas/caminos-no-deflate.roads',
+      'mapas/caminos-nudo-a-fuera-de-rango.roads',
+      'mapas/caminos-nudo-b-fuera-de-rango.roads',
+      'mapas/caminos-nudo-fuera.roads',
+      'mapas/caminos-nx-ny-distintos.roads',
+      'mapas/caminos-punto-fuera.roads',
+      'mapas/caminos-sin-bbox.roads',
+      'mapas/caminos-sin-count.roads',
+      'mapas/caminos-sin-ea.roads',
+      'mapas/caminos-sin-eb.roads',
+      'mapas/caminos-sin-km10.roads',
+      'mapas/caminos-sin-nx.roads',
+      'mapas/caminos-sin-ny.roads',
+      'mapas/caminos-sin-sure.roads',
+      'mapas/caminos-sin-tramos.roads',
+      'mapas/caminos-sin-x.roads',
+      'mapas/caminos-sin-y.roads',
+      'mapas/caminos-sure-0.roads',
+      'mapas/caminos-sure-4.roads',
+      'mapas/caminos-tramo-a-si-mismo.roads',
+      'mapas/caminos-x-corta.roads',
+      'mapas/caminos-y-larga.roads',
+      'mapas/caminos.roads',
       'mapas/geo-clave-extra.seg',
       'mapas/geo-columna-corta.seg',
       'mapas/geo-columna-form-corta.seg',
@@ -189,8 +223,8 @@ describe('the case files', () => {
   })
 
   test('each has an expected.json beside it, and every expected.json has its file', () => {
-    for (const name of FILES) expect(existsSync(join(TESTS_DIR, name.replace(/\.(seg|tcpack|basemap)$/, '.expected.json')))).toBe(true)
-    const expected = new Set(FILES.map((name) => name.replace(/\.(seg|tcpack|basemap)$/, '.expected.json')))
+    for (const name of FILES) expect(existsSync(join(TESTS_DIR, name.replace(/\.(seg|tcpack|basemap|roads)$/, '.expected.json')))).toBe(true)
+    const expected = new Set(FILES.map((name) => name.replace(/\.(seg|tcpack|basemap|roads)$/, '.expected.json')))
     const listed = caseFilesOn(TESTS_DIR, /\.expected\.json$/)
     expect(listed.filter((name) => !expected.has(name))).toEqual([])
   })
@@ -204,7 +238,7 @@ describe('the case files', () => {
 
   test('an expected.json is the canonical text indented by two spaces, an error on one line, with LF line ends', () => {
     for (const name of FILES) {
-      const path = join(TESTS_DIR, name.replace(/\.(seg|tcpack|basemap)$/, '.expected.json'))
+      const path = join(TESTS_DIR, name.replace(/\.(seg|tcpack|basemap|roads)$/, '.expected.json'))
       const text = readFileSync(path, 'utf8')
       expect(text.includes('\r')).toBe(false)
       expect(text.endsWith('\n')).toBe(true)
@@ -569,6 +603,7 @@ describe('the cross-reader check (compare.ts)', () => {
       expect(run.text.trim().split('\n')).toEqual([
         'container/minimal.seg: $.texts[0].pieces[0][0]: TypeScript "Pablo" / Python "Pablox"',
         'container/truncated.seg: $.error: TypeScript "E_TRUNCATED" / Python "E_ID"',
+        ...PYTHON_NOT_YET.map((name) => `${name}: Python: not yet`),
         `compare: ${FILES.length - PYTHON_NOT_YET.length} files compared (${FILES.length - PYTHON_NOT_YET.length} cases), 2 mismatches${PYTHON_NOT_YET.length === 0 ? '' : `, ${PYTHON_NOT_YET.length} not yet in Python`}`,
       ])
     } finally {

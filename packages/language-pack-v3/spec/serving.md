@@ -107,6 +107,7 @@ Not part of the Worker's contract, written here so the fake server and the Worke
    kind, and check its length and sha256 against the catalog entry. Failing to get or to verify one (a 400 or 404 from a Worker that does not
    serve the route yet, a timeout, a wrong hash) never blocks installing a catalog or activating a unit: the app goes without it and may try
    again later.
+   The complement kinds a client can use today are `basemap` (`catalog.md`, "The basemap complement") and `roads` ("The roads complement"); both are CBOR compressed with deflate-raw, inflate to at most 4 MiB and 8 MiB respectively, and a catalog lists at most one of each.
 
 A catalog's `about.revision` only grows; a client does not install a lower revision of the same publisher and catalog without
 the person's confirmation (`catalog.md`).

@@ -66,7 +66,7 @@ unit = {
 }
 
 complement = {
-  "kind": tstr,                ; "classifier", "vectors", "numbers", "language-id", "model", "images", "basemap"
+  "kind": tstr,                ; "classifier", "vectors", "numbers", "language-id", "model", "images", "basemap", "roads"
   ? "lang": tstr,
   "id": sha256,
   "size": uint,
@@ -91,5 +91,26 @@ basemap-v1 = {
   "layer": uvarints,           ; per path: 1 land (closed), 2 lake (closed), 3 river (open)
   "count": uvarints,           ; per path: how many points
   "x": deltas,                 ; the points of all the paths, path after path: longitude x 100; the deltas run across paths
+  "y": deltas,                 ; latitude x 100
+}
+
+; The bytes of a complement whose kind is "roads" and whose version is "1" (catalog.md, "The roads complement"): a CBOR map, deflate-raw compressed
+; (as the basemap), at most 8 MiB (8388608 bytes) inflated. The sha256 of the file as downloaded is the complement's "id". A catalog lists at most one
+; complement of kind "roads"; a client uses it only when exactly one is listed.
+; A reader rejects it (E_INFLATE for a stream that is not complete deflate or inflates to more, E_LIMIT for CBOR nested more than 64 levels, E_BODY for the rest) when:
+; - a key listed here is missing or of another type; bbox is not four integers, has west after east or south after north, or leaves the globe; a key not listed here is ignored;
+; - nx and ny have different lengths; ea, eb, km10, sure and count have different lengths;
+; - an ea or eb is not the index of a node, or an edge has ea equal to eb; a sure is not 1, 2 or 3; a km10 is 0;
+; - x or y has other than the sum of count values; a node or a point is outside bbox (the edges are inside).
+roads-v1 = {
+  "bbox": [west: int, south: int, east: int, north: int],   ; degrees x 100
+  "nx": deltas,                ; the nodes: longitude x 100
+  "ny": deltas,                ; latitude x 100
+  "ea": uvarints,              ; per edge: the index of the node it starts at
+  "eb": uvarints,              ; per edge: the index of the node it ends at (not equal to ea)
+  "km10": uvarints,            ; per edge: its length in tenths of a km, measured on the unsimplified trace (not 0)
+  "sure": uvarints,            ; per edge: 1 hypothetical, 2 conjectured, 3 certain
+  "count": uvarints,           ; per edge: how many intermediate points its trace has
+  "x": deltas,                 ; the intermediate points of all the edges, edge after edge: longitude x 100; the deltas run across edges
   "y": deltas,                 ; latitude x 100
 }
