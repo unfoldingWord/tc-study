@@ -6,7 +6,7 @@ Written from the specification alone (``packages/language-pack-v3/spec/``): ``co
 
     python lp3read.py <file>
 
-(a file whose name ends ``.basemap`` is a complement of kind ``basemap``, catalog.md, and is read as one) prints the reader output of the file as the canonical text of ``tests/README.md`` and exits 0, or prints
+(a file whose name ends ``.basemap`` or ``.roads`` is a complement of kind ``basemap`` or ``roads``, catalog.md, and is read as one) prints the reader output of the file as the canonical text of ``tests/README.md`` and exits 0, or prints
 ``{"error": "<code>"}`` and exits 1 when the file is rejected (2: the file cannot be read; 3: an unexpected exception,
 a bug of this reader and not a verdict on the file).
 
@@ -2539,6 +2539,68 @@ def read_basemap(data: bytes) -> dict:
         return {"error": e.code}
 
 
+ROADS_MAX = 8388608                         # the most a roads complement inflates to (catalog.md)
+
+
+def read_roads(data: bytes) -> dict:
+    """The reader output of a ``roads`` complement file (catalog.md, "The roads complement"): ``{"bbox", "nodes", "edges"}`` or ``{"error": code}``.
+
+    Each edge is ``{"a", "b", "km10", "sure", "points"}`` (the length in tenths of km, as on the wire: the canonical text has integers only); ``points`` is the
+    trace from node ``a`` to node ``b``, both nodes included."""
+    try:
+        inflater = zlib.decompressobj(-15)
+        try:
+            body = inflater.decompress(data, ROADS_MAX + 1)
+        except zlib.error:
+            _fail("E_INFLATE")
+        if len(body) > ROADS_MAX or not inflater.eof or inflater.unused_data or inflater.unconsumed_tail:
+            _fail("E_INFLATE")
+        try:
+            doc = _cbor_one(body)
+        except _TooDeep:
+            _fail("E_LIMIT")
+        except _Malformed:
+            _bad()
+        keys = ("bbox", "nx", "ny", "ea", "eb", "km10", "sure", "count", "x", "y")
+        if type(doc) is not dict or any(k not in doc for k in keys):
+            _bad()
+        if not _ints_in_range(doc):
+            _bad()
+        bbox = doc["bbox"]
+        if type(bbox) is not list or len(bbox) != 4 or any(type(n) is not int for n in bbox):
+            _bad()
+        w, s, e, n = bbox
+        if w > e or s > n or w < -18000 or e > 18000 or s < -9000 or n > 9000:
+            _bad()
+        nx, ny = deltas(doc["nx"], -MAX_INT), deltas(doc["ny"], -MAX_INT)
+        ea, eb, km10, sure, count = (uvarints(doc[k]) for k in ("ea", "eb", "km10", "sure", "count"))
+        x, y = deltas(doc["x"], -MAX_INT), deltas(doc["y"], -MAX_INT)
+        if len(nx) != len(ny):
+            _bad()
+        if any(not (w <= a <= e and s <= b <= n) for a, b in zip(nx, ny)):
+            _bad()
+        if not (len(ea) == len(eb) == len(km10) == len(sure) == len(count)):
+            _bad()
+        nodes = [[a, b] for a, b in zip(nx, ny)]
+        if any(a >= len(nodes) or b >= len(nodes) or a == b for a, b in zip(ea, eb)):
+            _bad()
+        if any(v < 1 or v > 3 for v in sure) or any(k < 1 for k in km10):
+            _bad()
+        if len(x) != sum(count) or len(y) != len(x):
+            _bad()
+        if any(not (w <= a <= e and s <= b <= n) for a, b in zip(x, y)):
+            _bad()
+        edges, at = [], 0
+        for i in range(len(ea)):
+            inner = [[x[at + k], y[at + k]] for k in range(count[i])]
+            at += count[i]
+            edges.append({"a": ea[i], "b": eb[i], "km10": km10[i], "sure": sure[i],
+                          "points": [nodes[ea[i]]] + inner + [nodes[eb[i]]]})
+        return {"bbox": bbox, "nodes": nodes, "edges": edges}
+    except LP3Error as e:
+        return {"error": e.code}
+
+
 def compact_text(obj) -> str:
     """The canonical text of tests/README.md: no whitespace, keys sorted by code point, UTF-8 not escaped."""
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
@@ -2604,7 +2666,10 @@ def main(argv: list[str]) -> int:
         sys.stderr.write(f"lp3read: {e}\n")
         return 2
     try:
-        out = read_basemap(data) if path.endswith(".basemap") else read_file(data, trusted=trusted)
+        if path.endswith(".roads"):
+            out = read_roads(data)
+        else:
+            out = read_basemap(data) if path.endswith(".basemap") else read_file(data, trusted=trusted)
         text = canonical_text(out)
     except Exception as e:  # a bug of this reader, never a verdict on the file: exit 3, not 1
         sys.stderr.write(f"lp3read: internal error ({type(e).__name__}: {e}); this is a bug of the reader, "

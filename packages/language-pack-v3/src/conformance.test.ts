@@ -584,9 +584,11 @@ describe('the cross-reader check (compare.ts)', () => {
         [
           'import sys, json',
           `sys.path.insert(0, ${JSON.stringify(join(PACKAGE_DIR, 'spec', 'reader-py'))})`,
-          'from lp3read import read_file, read_basemap, canonical_text',
+          'from lp3read import read_file, read_basemap, read_roads, canonical_text',
           'trusted = json.load(open(sys.argv[3])) if len(sys.argv) > 3 and sys.argv[2] == "--keys" else None',
-          'out = (read_basemap if sys.argv[1].endswith(".basemap") else read_file)(open(sys.argv[1], "rb").read(), **({} if sys.argv[1].endswith(".basemap") else {"trusted": trusted}))',
+          'complement = sys.argv[1].endswith((".basemap", ".roads"))',
+          'reader = read_roads if sys.argv[1].endswith(".roads") else read_basemap if sys.argv[1].endswith(".basemap") else read_file',
+          'out = reader(open(sys.argv[1], "rb").read(), **({} if complement else {"trusted": trusted}))',
           'name = sys.argv[1].replace(chr(92), "/")',
           'if name.endswith("container/minimal.seg"):',
           '    out["texts"][0]["pieces"][0][0] += "x"',
@@ -603,7 +605,6 @@ describe('the cross-reader check (compare.ts)', () => {
       expect(run.text.trim().split('\n')).toEqual([
         'container/minimal.seg: $.texts[0].pieces[0][0]: TypeScript "Pablo" / Python "Pablox"',
         'container/truncated.seg: $.error: TypeScript "E_TRUNCATED" / Python "E_ID"',
-        ...PYTHON_NOT_YET.map((name) => `${name}: Python: not yet`),
         `compare: ${FILES.length - PYTHON_NOT_YET.length} files compared (${FILES.length - PYTHON_NOT_YET.length} cases), 2 mismatches${PYTHON_NOT_YET.length === 0 ? '' : `, ${PYTHON_NOT_YET.length} not yet in Python`}`,
       ])
     } finally {

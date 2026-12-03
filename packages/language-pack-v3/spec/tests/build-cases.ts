@@ -430,9 +430,9 @@ function keysFromText(text: string): Record<string, Uint8Array> {
 }
 /**
  * The case files the Python reader (`lp3read.py`) does not read yet: `compare.ts` says so for each and does not count it a mismatch. Empty since
- * the Python reader checks signatures (phase 3, Task 10). Now the `*.roads` files: the Python reader has no `read_roads` yet.
+ * the Python reader checks signatures (phase 3, Task 10).
  */
-export const PYTHON_NOT_YET: readonly string[] = caseFilesOn(TESTS_DIR, /\.roads$/)
+export const PYTHON_NOT_YET: readonly string[] = []
 
 const keysText = (publicKey: Uint8Array): string => `${JSON.stringify({ [keyId(publicKey)]: hex(publicKey) }, null, 2)}
 `
