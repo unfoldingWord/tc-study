@@ -56,6 +56,15 @@ const build = (over: Record<string, unknown>, drop: string[] = []): Uint8Array =
   for (const k of drop) delete doc[k]
   return deflateRaw(encodeDeterministic(doc as unknown as CborValue), { level: 9 })
 }
+const message = (bytes: Uint8Array): string | undefined => {
+  try {
+    decodeRoads(bytes)
+  } catch (error) {
+    if (error instanceof FormatError) return error.message
+    throw error
+  }
+  return undefined
+}
 const code = (bytes: Uint8Array): string | undefined => {
   try {
     decodeRoads(bytes)
@@ -87,6 +96,7 @@ describe('roads', () => {
 
   describe('rejections', () => {
     test('not deflate', () => expect(code(new Uint8Array([1, 2, 3, 4, 5]))).toBe('E_INFLATE'))
+    test('bytes after the deflate stream', () => expect(code(new Uint8Array([...build({}), 0]))).toBe('E_INFLATE'))
     test('inflates over the cap', () => expect(code(build({ pad: new Uint8Array(ROADS_MAX_BYTES + 1) }))).toBe('E_INFLATE'))
     test('a key missing', () => {
       for (const key of Object.keys(good)) expect(code(build({}, [key]))).toBe('E_BODY')
@@ -104,7 +114,10 @@ describe('roads', () => {
       expect(code(build({ ea: encodeUvarints([3, 1]) }))).toBe('E_BODY')
       expect(code(build({ eb: encodeUvarints([1, 3]) }))).toBe('E_BODY')
     })
-    test('an edge from a node to itself', () => expect(code(build({ eb: encodeUvarints([0, 2]) }))).toBe('E_BODY'))
+    test('an edge from a node to itself', () => {
+      expect(code(build({ eb: encodeUvarints([0, 2]) }))).toBe('E_BODY')
+      expect(message(build({ eb: encodeUvarints([0, 2]) }))).toContain('starts and ends at node 0')
+    })
     test('sure 0 or 4', () => {
       expect(code(build({ sure: encodeUvarints([0, 1]) }))).toBe('E_BODY')
       expect(code(build({ sure: encodeUvarints([3, 4]) }))).toBe('E_BODY')
@@ -148,7 +161,12 @@ describe('roads', () => {
     test('a point outside bbox', () => expect(thrown(edit((m) => (m.edges[0].points[1] = [9000, 2500])))).toBe('E_BODY'))
     test('a node outside bbox', () => expect(thrown(edit((m) => (m.nodes[2] = [9000, 4000])))).toBe('E_BODY'))
     test('a node index out of range', () => expect(thrown(edit((m) => (m.edges[1].b = 7)))).toBe('E_BODY'))
-    test('an edge to itself', () => expect(thrown(edit((m) => ((m.edges[1].b = 1), (m.edges[1].points[1] = [2000, 3000]))))).toBe('E_BODY'))
+    test('an edge to itself', () => {
+      // points stay valid (they start and end at node 1), so only the a == b rule can reject it
+      const m = edit((x) => ((x.edges[1].b = 1), (x.edges[1].points[1] = [2000, 3000])))
+      expect(thrown(m)).toBe('E_BODY')
+      expect(() => encodeRoads(m)).toThrow('starts and ends at node 1')
+    })
     test('sure 4', () => expect(thrown(edit((m) => (m.edges[0].sure = 4 as never)))).toBe('E_BODY'))
     test('km 0', () => expect(thrown(edit((m) => (m.edges[0].km = 0)))).toBe('E_BODY'))
     test('fewer than 2 points', () => expect(thrown(edit((m) => (m.edges[1].points = [[2000, 3000]])))).toBe('E_BODY'))
