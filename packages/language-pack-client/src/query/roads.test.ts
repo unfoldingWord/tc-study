@@ -30,7 +30,8 @@ const n3 = at('lug:n3', 38, 30)
 
 describe('travelDaysMixed', () => {
   test('road km use 1.0 and 1.1, off-road km the land factors', () => {
-    expect(travelDaysMixed({ roadKm: 300, offKm: 0 }, 'foot')).toEqual({ low: 10, high: 11 })
+    // 310 km: 310 / 30 = 10.33 (low 10), 310 x 1.1 / 30 = 11.37 (high 12): neither value sits on a whole number
+    expect(travelDaysMixed({ roadKm: 310, offKm: 0 }, 'foot')).toEqual({ low: 10, high: 12 })
     expect(travelDaysMixed({ roadKm: 0, offKm: 300 }, 'foot')).toEqual(travelDays(300, 'foot'))
     expect(travelDaysMixed({ roadKm: 0, offKm: 300 }, 'horse')).toEqual(travelDays(300, 'horse'))
     expect(travelDaysMixed({ roadKm: 10, offKm: 0 }, 'foot')).toEqual({ low: 0, high: 1 })
@@ -56,6 +57,8 @@ describe('roadTrip', () => {
     expect(t.legs[1].km).toBeCloseTo(t.legs[0].km, 9)
     expect(t.legs[1].path).toEqual([...t.legs[0].path].reverse())
     expect(t.legs[0].roadKm).toBeCloseTo(len(e01) + len(e12), 6)
+    expect(t.legs[0].offKm).toBe(0)
+    expect(t.legs[1].offKm).toBe(0)
   })
 
   test('two stops on the same edge use only the part between them', () => {
@@ -82,10 +85,30 @@ describe('roadTrip', () => {
     }
   })
 
+  test('two close stops both far from the road make a straight leg, not the sum of the accesses', () => {
+    // 20 km north of the road, 2 km apart: the accesses would sum to 40 km, more than the straight line
+    const lat = 30 + 20 / 111.19
+    const a = at('lug:fa', 35.5, lat)
+    const b = at('lug:fb', 35.5 + 2 / (111.19 * Math.cos((lat * Math.PI) / 180)), lat)
+    const t = roadTrip(roads, [a, b])
+    const l = t.legs[0]
+    expect(l.straightKm).toBeGreaterThan(1.9)
+    expect(l.straightKm).toBeLessThan(2.1)
+    expect(l.onRoad).toBe(false)
+    expect(l.roadKm).toBe(0)
+    expect(l.offKm).toBe(l.straightKm)
+    expect(l.km).toBe(l.straightKm)
+    expect(l.path).toEqual([[a.lon, a.lat], [b.lon, b.lat]])
+    expect(l.roadSure).toBeUndefined()
+    expect(t.warnings).toEqual([])
+  })
+
   test('an edge stored a to b walked from b to a starts at the departure place', () => {
     const l = roadTrip(roads, [n1, n0]).legs[0]
     expect(l.path[0]).toEqual([36, 30])
     expect(l.path[l.path.length - 1]).toEqual([35, 30])
+    // the interior point of the edge (35.5, 30) shows the trace was reversed
+    expect(l.path).toEqual([[36, 30], [35.5, 30], [35, 30]])
     expect(l.roadKm).toBeCloseTo(len(e01), 6)
   })
 
@@ -98,9 +121,12 @@ describe('roadTrip', () => {
   })
 
   test('near legs have no days, and the trip days count the others', () => {
-    const c = at('lug:c', 35, 30.018)
+    // c is 1.5 km east and 1.2 km north of n0: close to n0 (near) but with an access of 1.2 km, well under the 1.9 km between them
+    const c = at('lug:c', 35 + 1.5 / (111.19 * Math.cos((30 * Math.PI) / 180)), 30 + 1.2 / 111.19)
     const t = roadTrip(roads, [n0, c, n2])
     expect(t.legs[0].near).toBe(true)
+    expect(t.legs[0].onRoad).toBe(true)
+    expect(t.legs[0].offKm).toBeGreaterThan(1)
     expect(t.legs[0].days).toBeUndefined()
     expect(t.legs[1].near).toBe(false)
     expect(t.legs[1].days).toBeDefined()
