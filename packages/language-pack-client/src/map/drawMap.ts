@@ -316,10 +316,23 @@ export function drawMap(o: DrawMapOptions): string {
   if (o.roads !== undefined) {
     const sure: string[] = []
     const unsure: string[] = []
+    // the frame and its margin in degrees (project is linear in each axis), to turn away an edge before projecting its points
+    const nw = unproject(frame, box.w, box.n)
+    const se = unproject(frame, box.e, box.s)
+    const lonMin = Math.min(nw.lon, se.lon) * 100, lonMax = Math.max(nw.lon, se.lon) * 100
+    const latMin = Math.min(nw.lat, se.lat) * 100, latMax = Math.max(nw.lat, se.lat) * 100
     for (const edge of o.roads.edges) {
+      if (edge.points.length < 2) continue
+      let rx0 = Infinity, rx1 = -Infinity, ry0 = Infinity, ry1 = -Infinity
+      for (const [x, y] of edge.points) {
+        if (x < rx0) rx0 = x
+        if (x > rx1) rx1 = x
+        if (y < ry0) ry0 = y
+        if (y > ry1) ry1 = y
+      }
+      if (rx1 < lonMin || rx0 > lonMax || ry1 < latMin || ry0 > latMax) continue
       const points = edge.points.map(([x, y]) => proj(y / 100, x / 100))
-      if (points.length < 2) continue
-      // the bounding box of the edge must meet the frame and its margin
+      // the exact check, on the projected points: the bounding box of the edge must meet the frame and its margin
       let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
       for (const [x, y] of points) {
         if (x < minX) minX = x

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { Basemap, Roads } from '@bt-synergy/language-pack-v3'
-import { clampScale, drawMap, fit, LIGHT_THEME, MAX_SCALE, type MapPoint, minScale, project, unproject } from './drawMap'
+import { clampScale, drawMap, fit, LIGHT_THEME, MAX_SCALE, type MapPoint, minScale, project, type Theme, unproject } from './drawMap'
 
 // A small basemap of the test (not the real one: a change of the real map must not break this test): a land square, a lake, a river
 const BASE: Basemap = {
@@ -361,9 +361,11 @@ describe('drawMap roads', () => {
   test('an edge entirely outside the frame is not drawn', () => {
     const a = drawMap({ points: POINTS, roads: ROADS, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
     // the far certain edge is the only sure-3 one besides the near one: a single path holds only the near one
-    const m = a.match(/class="map-road" [^>]* d="([^"]*)"/)
-    expect(m).not.toBeNull()
-    expect((m![1].match(/M/g) ?? []).length).toBe(1)
+    const tag = a.match(/<path[^>]*class="map-road"[^>]*>/)
+    expect(tag).not.toBeNull()
+    const d = tag![0].match(/ d="([^"]*)"/)
+    expect(d).not.toBeNull()
+    expect((d![1].match(/M/g) ?? []).length).toBe(1)
     const none = drawMap({ points: POINTS, roads: { ...ROADS, edges: [ROADS.edges[2]] }, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
     expect(none).not.toContain('map-road')
   })
@@ -371,7 +373,9 @@ describe('drawMap roads', () => {
     expect(drawMap({ points: POINTS, roads: ROADS, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })).toContain('class="map-road"')
   })
   test('a theme without road uses the default colour and does not throw', () => {
-    const { road: _r, roadUnsure: _u, ...old } = LIGHT_THEME
+    const old: Theme = { ...LIGHT_THEME }
+    delete old.road
+    delete old.roadUnsure
     const a = drawMap({ points: POINTS, roads: ROADS, theme: old, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
     expect(a).toContain(`stroke="${LIGHT_THEME.road}"`)
     expect(a).toContain(`stroke="${LIGHT_THEME.roadUnsure}"`)
