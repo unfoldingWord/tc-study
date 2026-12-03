@@ -8,7 +8,7 @@
  * circle or a label already placed is left out (the list has them all).
  *
  * **Colors** are literal attributes taken from `theme` ({@link LIGHT_THEME} by default), so an image that is shared keeps them; there is no `var()` and no style
- * sheet. Every shape also has a class (`map-sea`, `map-land`, `map-lake`, `map-river`, `map-route`, `map-dot`, `map-dot-open`, `map-label`, `map-cluster`,
+ * sheet. Every shape also has a class (`map-sea`, `map-land`, `map-lake`, `map-river`, `map-road`, `map-road-unsure`, `map-route`, `map-dot`, `map-dot-open`, `map-label`, `map-cluster`,
  * `map-leader`, `map-badge`) as a hook for a page that wants to restyle it. Open against filled and a dashed line carry the meaning, never color alone. The map
  * is not mirrored in right-to-left pages (north stays north): the root has `direction="rtl"` and the labels `text-anchor="start"` with their x at the left of their
  * dot, so the text runs away from it.
@@ -17,16 +17,16 @@
  * {@link project} and {@link unproject}, {@link minScale} (the scale at which the whole basemap fits: the lower limit of the zoom), {@link MAX_SCALE} (4000
  * pixels per degree: the upper one) and {@link clampScale}. Pass the frame to `drawMap` with `frame`. No Node module is used.
  */
-import type { Basemap } from '@bt-synergy/language-pack-v3'
+import type { Basemap, Roads } from '@bt-synergy/language-pack-v3'
 
 /** A place to draw: its point (degrees), certainty (1 low, 2 medium, 3 high), form (1 point, 2 area, 3 water, 4 height, 5 port), label and verse count. `badge`: the stop numbers of a route that pass here ("1, 12"). `ref`: (a ref with `form` 2 is still drawn as a dot, never as an area name) a well-known place drawn only so the reader can find their bearings (Jerusalem on the map of Jonah 1): a small grey hollow dot with a quiet label; it never widens the frame, never gets a badge, and its label gives way to every other label. */
 export type MapPoint = { id: string; lat: number; lon: number; sure: 1 | 2 | 3; form: 1 | 2 | 3 | 4 | 5; label: string; verses?: number; badge?: string; ref?: true }
 
 /** The colors of a map, written as attributes in the SVG. */
-export type Theme = { sea: string; land: string; coast: string; lake: string; river: string; route: string; point: string; pointHollow: string; label: string; halo: string; cluster: string; clusterText: string; reference?: string; referenceLabel?: string }
+export type Theme = { sea: string; land: string; coast: string; lake: string; river: string; route: string; point: string; pointHollow: string; label: string; halo: string; cluster: string; clusterText: string; reference?: string; referenceLabel?: string; road?: string; roadUnsure?: string }
 
 /** The default light theme. */
-export const LIGHT_THEME: Theme = {
+export const LIGHT_THEME: Theme & { road: string; roadUnsure: string } = {
   sea: '#dbe9f4',
   land: '#f1ead9',
   coast: '#9a8f78',
@@ -39,6 +39,8 @@ export const LIGHT_THEME: Theme = {
   halo: '#ffffff',
   cluster: '#34495e',
   clusterText: '#ffffff',
+  road: '#7a5c3a',
+  roadUnsure: '#8a7a66',
 }
 
 /** The grey of reference points on a light map. Kept out of {@link LIGHT_THEME} on purpose: a theme without `reference` and `referenceLabel` gets these, so a map without reference points never mentions them. A dark theme must set its own `reference` and `referenceLabel` and also a dark `halo` (the label outline), or the grey text gets a white outline. #757575 is about 4:1 on the default sea and land. */
@@ -99,6 +101,8 @@ export type DrawMapOptions = {
   /** A route: ids of `points` in travel order, drawn as a dashed straight line between stops. */
   route?: string[]
   basemap?: Basemap
+  /** A graph of roads, drawn over the basemap and under the route and the dots: certain edges as a solid line (`map-road`), the others dashed (`map-road-unsure`). Not smoothed. */
+  roads?: Roads
   width?: number
   height?: number
   /** The view; without it, {@link fit} of the points. */
@@ -268,6 +272,8 @@ export function drawMap(o: DrawMapOptions): string {
   // The theme is written into attributes: every value goes through esc once, here, so a hostile value cannot leave its attribute
   const th = Object.fromEntries(Object.entries(o.theme ?? LIGHT_THEME).map(([k, v]) => [k, esc(String(v))])) as Theme
   // a theme written before reference points existed has no grey of its own: it gets the light greys
+  const roadColor = th.road ?? LIGHT_THEME.road
+  const roadUnsureColor = th.roadUnsure ?? LIGHT_THEME.roadUnsure
   const refDotColor = th.reference ?? LIGHT_REFERENCE.reference
   const refTextColor = th.referenceLabel ?? LIGHT_REFERENCE.referenceLabel
   const measure = o.measure ?? ((t: string): number => [...t].length * font * 0.6)
@@ -305,6 +311,27 @@ export function drawMap(o: DrawMapOptions): string {
     if (land.length > 0) parts.push(`<path class="map-land" fill="${th.land}" stroke="${th.coast}" stroke-width="0.8" fill-rule="evenodd" d="${land.join('')}"/>`)
     if (lakes.length > 0) parts.push(`<path class="map-lake" fill="${th.lake}" stroke="${th.coast}" stroke-width="0.6" d="${lakes.join('')}"/>`)
     if (rivers.length > 0) parts.push(`<path class="map-river" fill="none" stroke="${th.river}" stroke-width="1.2" d="${rivers.join('')}"/>`)
+  }
+
+  if (o.roads !== undefined) {
+    const sure: string[] = []
+    const unsure: string[] = []
+    for (const edge of o.roads.edges) {
+      const points = edge.points.map(([x, y]) => proj(y / 100, x / 100))
+      if (points.length < 2) continue
+      // the bounding box of the edge must meet the frame and its margin
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity
+      for (const [x, y] of points) {
+        if (x < minX) minX = x
+        if (x > maxX) maxX = x
+        if (y < minY) minY = y
+        if (y > maxY) maxY = y
+      }
+      if (maxX < box.w || minX > box.e || maxY < box.n || minY > box.s) continue
+      for (const run of clipLine(points, box)) (edge.sure === 3 ? sure : unsure).push(`M${simplify(run, tolerance).map(([x, y]) => `${n1(x)} ${n1(y)}`).join('L')}`)
+    }
+    if (unsure.length > 0) parts.push(`<path class="map-road-unsure" fill="none" stroke="${roadUnsureColor}" stroke-width="1.2" stroke-dasharray="4 3" d="${unsure.join('')}"/>`)
+    if (sure.length > 0) parts.push(`<path class="map-road" fill="none" stroke="${roadColor}" stroke-width="1.4" d="${sure.join('')}"/>`)
   }
 
   // Where each marker is drawn: its point, or a place on a small ring when several fall on nearly the same pixel; a bunch of more than 12 becomes a circle
