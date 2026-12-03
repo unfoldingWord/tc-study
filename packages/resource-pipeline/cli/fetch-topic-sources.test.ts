@@ -152,7 +152,8 @@ describe('fetch-topic-sources', () => {
     for (const name of ['land', 'lakes', 'rivers_lake_centerlines']) {
       expect(PINS.sources.find((s) => s.name === `naturalearth-${name}`)?.sha256).toBe(new RegExp(`\`ne_10m_${name}\.zip\` \`([0-9a-f]{64})\``).exec(md)![1])
     }
-    expect(PINS.sources.length).toBe(1 + 4 + 50 + 50 + 1 + 1 + 1 + 3)
+    expect(PINS.sources.find((s) => s.name === 'itinere-roads')?.sha256).toBe(/Itiner-e.*sha256 of the file: `([0-9a-f]{64})`/.exec(md)![1])
+    expect(PINS.sources.length).toBe(1 + 4 + 50 + 50 + 1 + 1 + 1 + 3 + 1)
   })
 
   test('the URLs are raw GitHub for GitHub repositories and Door43 for the stories', () => {
