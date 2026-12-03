@@ -88,6 +88,20 @@ describe('buildRoads', () => {
     expect(() => build([{ pts: [[30, 30], [31, 30]], s: 'Probable' }])).toThrow()
   })
 
+  test('an edge whose two ends are the same node after rounding is dropped (rule 6)', () => {
+    const { model } = build([{ pts: [[30, 35], [30.003, 35.002]] }, { pts: [[31, 35], [32, 35]] }])
+    expect(model.edges.length).toBe(1)
+    expect(model.nodes).toEqual([[3100, 3500], [3200, 3500]])
+  })
+
+  test('an edge is stored with a < b: a line drawn from east to west has its points reversed (rule 7)', () => {
+    const { model } = build([{ pts: [[32, 35], [31.5, 35.3], [31, 35.5]] }], 0.001)
+    expect(model.nodes).toEqual([[3100, 3550], [3200, 3500]])
+    expect(model.edges.length).toBe(1)
+    expect([model.edges[0].a, model.edges[0].b]).toEqual([0, 1])
+    expect(model.edges[0].points).toEqual([[3100, 3550], [3150, 3530], [3200, 3500]])
+  })
+
   test('a loop is split at its farthest point, which becomes a node', () => {
     const { model } = build([{ pts: [[30, 35], [31, 35], [31, 36], [30, 36], [30, 35]] }])
     expect(model.edges.length).toBe(2)
