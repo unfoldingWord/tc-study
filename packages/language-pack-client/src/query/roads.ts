@@ -172,7 +172,8 @@ function shortest(graph: Arc[][], from: number, to: number): Arc[] | undefined {
  * The trip through `stops` by the roads of `roads`. A stop without a point (`sure` 0, no `lat`/`lon`) or of form 2 or 3 is skipped with `no-point`; the legs
  * join the measurable stops in input order, so a place may come back (A, B, A). Each stop hangs on the nearest point of any segment of any road (that point
  * splits the road in two), and each leg takes the shortest way by km. A stop farther than `maxAccessKm` from the roads, or two stops the network does not
- * join, make a straight leg with a warning; two stops whose accesses sum to the straight line or more make a straight leg without one; nothing about the data throws. Throws `E_ARG` only with fewer than two stops.
+ * join, make a straight leg with a warning; a network with no edges (or none with two points) has no road to be far from: no `far-from-road`, and every leg is a
+ * straight line with `no-path`, so that every `km` of a warning and of a leg is finite; two stops whose accesses sum to the straight line or more make a straight leg without one; nothing about the data throws. Throws `E_ARG` only with fewer than two stops.
  */
 export function roadTrip(roads: Roads, stops: PlaceRef[], options?: RoadOptions): RoadTrip {
   if (!Array.isArray(stops) || stops.length < 2) throw new ClientError('E_ARG', 'a road trip needs at least two stops')
@@ -197,8 +198,10 @@ export function roadTrip(roads: Roads, stops: PlaceRef[], options?: RoadOptions)
     if (s.snap !== undefined) s.access = s.snap.km
   }
   const warned = new Set<string>()
+  // A network with no segment (no edges, or edges of under two points) has nothing to be far from: no stop has a snap, its access stays Infinity and is never reported
+  const empty = measurable.every((s) => s.snap === undefined)
   for (const s of measurable) {
-    if (s.access > maxAccess && !warned.has(s.ref.id)) {
+    if (s.snap !== undefined && s.access > maxAccess && !warned.has(s.ref.id)) {
       warned.add(s.ref.id)
       warnings.push({ kind: 'far-from-road', place: s.ref.id, km: s.access })
     }
@@ -257,7 +260,8 @@ export function roadTrip(roads: Roads, stops: PlaceRef[], options?: RoadOptions)
     const near = straightKm < 3
     const leg: RoadLeg = { from: a.ref.id, to: b.ref.id, onRoad: false, roadKm: 0, offKm: straightKm, km: straightKm, straightKm, path: dedupe([a.at, b.at]), near }
     // two close stops both off the road: when the two accesses are no shorter than the straight line, the leg is that line
-    if (a.node >= 0 && b.node >= 0 && a.access + b.access < straightKm) {
+    if (empty) warnings.push({ kind: 'no-path', from: a.ref.id, to: b.ref.id })
+    else if (a.node >= 0 && b.node >= 0 && a.access + b.access < straightKm) {
       const arcs = shortest(graph, a.node, b.node)
       if (arcs === undefined) warnings.push({ kind: 'no-path', from: a.ref.id, to: b.ref.id })
       else {

@@ -155,6 +155,19 @@ describe('roadTrip', () => {
     expect(roadTrip(roads, [n0, n2]).legs[0].roadSure).toBe(2)
   })
 
+  test('a network with no edges gives straight legs with no-path, no far-from-road, and only finite km', () => {
+    const empty: Roads = { bbox: [3000, 2500, 4000, 3500], nodes: [[3500, 3000]], edges: [] }
+    const t = roadTrip(empty, [n0, n1, n2])
+    expect(t.legs.map((l) => l.onRoad)).toEqual([false, false])
+    expect(t.warnings).toEqual([{ kind: 'no-path', from: 'lug:n0', to: 'lug:n1' }, { kind: 'no-path', from: 'lug:n1', to: 'lug:n2' }])
+    expect(t.warnings.some((w) => w.kind === 'far-from-road')).toBe(false)
+    expect(Number.isFinite(t.km)).toBe(true)
+    for (const l of t.legs) expect(l.km).toBe(l.straightKm)
+    // edges that have no segment (one point) are the same case
+    const dots: Roads = { bbox: empty.bbox, nodes: [[3500, 3000], [3600, 3000]], edges: [{ a: 0, b: 1, km: 5, sure: 3, points: [[3500, 3000]] }] }
+    expect(roadTrip(dots, [n0, n1]).warnings).toEqual([{ kind: 'no-path', from: 'lug:n0', to: 'lug:n1' }])
+  })
+
   test('E_ARG with fewer than two stops; two stops without points give no legs', () => {
     expect(() => roadTrip(roads, [n0])).toThrow(ClientError)
     expect(() => roadTrip(roads, [])).toThrow(ClientError)
