@@ -309,6 +309,7 @@ function encodeComplements(complements: Complement[]): CborValue[] {
     }
   }
   if (checked.filter((c) => c.order[0] === 'basemap').length > 1) throw new Error('A catalog lists at most one complement of kind "basemap" (catalog.md): a relief or a second level of detail is a new kind')
+  if (checked.filter((c) => c.order[0] === 'roads').length > 1) throw new Error('A catalog lists at most one complement of kind "roads" (catalog.md): a second network is a new kind')
   return checked.map(({ out }) => out)
 }
 

@@ -71,6 +71,21 @@ export function travelDays(km: number, mode: TravelMode): { low: number; high: n
   return { low: Math.max(1, Math.floor(low)), high: Math.ceil(high) }
 }
 
+/**
+ * Whole days for a trip that partly follows roads: `roadKm` already follow a road (factors {@link ROAD_FACTORS}, 1.0 and 1.1) and `offKm` do not (the land
+ * factors of {@link PATH_FACTORS}). Same shape as {@link travelDays}, on land only (`foot` or `horse`).
+ */
+export function travelDaysMixed(km: { roadKm: number; offKm: number }, mode: 'foot' | 'horse'): { low: number; high: number } {
+  const speed = mode === 'foot' ? SPEEDS.foot : SPEEDS.horse
+  const low = (km.roadKm * ROAD_FACTORS[0] + km.offKm * PATH_FACTORS.land[0]) / speed
+  const high = (km.roadKm * ROAD_FACTORS[1] + km.offKm * PATH_FACTORS.land[1]) / speed
+  if (high < 1) return { low: 0, high: 1 }
+  return { low: Math.max(1, Math.floor(low)), high: Math.ceil(high) }
+}
+
+/** The factors for kilometres that follow a road, a low and a high one. **An assumption of this design**, like {@link PATH_FACTORS}. */
+export const ROAD_FACTORS = [1.0, 1.1] as const
+
 /** A point of the Mediterranean (`ids.md`): longitude up to 37 east, latitude 30 to 46 north, not the Black Sea (latitude above 41 with longitude above 26). */
 export function inMediterranean(p: LatLon): boolean {
   return p.lon <= 37 && p.lat >= 30 && p.lat <= 46 && !(p.lat > 41 && p.lon > 26)
@@ -93,7 +108,8 @@ export type Trip = {
   days?: { foot: { low: number; high: number }; horse: { low: number; high: number }; ship?: { low: number; high: number } }
 }
 
-const MEASURABLE = new Set([1, 4, 5])
+/** The forms that have a point to measure: cities, heights and ports (not areas or waters). */
+export const MEASURABLE = new Set([1, 4, 5])
 
 /**
  * The trip between two places as an answer gives them ({@link PlaceRef}): `undefined` when either has no point (`sure` 0, or no `lat` and `lon`), or a form

@@ -42,7 +42,7 @@ import type { BookModel, HelpRow, MapCore, MapPart, ObsModel, OrigModel, TextMod
 import { partsSource } from '../../src/node/partsSource'
 import { BOOK_TABLES, bookView } from '../../src/read/book'
 import { CATALOG_TABLES, catalogView } from '../../src/read/catalog'
-import { basemapOutput, type Json, readerOutput, sortKeys } from '../../src/read/output'
+import { basemapOutput, type Json, readerOutput, roadsOutput, sortKeys } from '../../src/read/output'
 import { zipSource } from '../../src/source/zipSource'
 import { ORIGINALS, type ResourceRef, type Row, type RowFilter, type RowSource } from '../../src/source/rows'
 import { keyId, publicKeyOf, signCatalog } from '../../src/sign'
@@ -74,7 +74,7 @@ const originalsOnly = () => partsSource({ list: ORIGINALS_LIST, partsDir: PARTS 
 // The files of the cases
 
 /** The `.seg` and `.tcpack` files under `root` (or the files that match `pattern`), as paths relative to it with `/`, sorted. `data/` is not a case. */
-export function caseFilesOn(root: string, pattern: RegExp = /\.(seg|tcpack|basemap)$/): string[] {
+export function caseFilesOn(root: string, pattern: RegExp = /\.(seg|tcpack|basemap|roads)$/): string[] {
   const out: string[] = []
   const walk = (dir: string, prefix: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -418,7 +418,7 @@ async function localWithExtraKey(): Promise<Uint8Array> {
  * The cases that need keys have a `<name>.keys.json` beside the file: an object from key id to the 64 hex digits of a raw public key, the keys a
  * reader is given. It is the only thing about keys that is stored, and a public key at that.
  */
-export const keysName = (name: string): string => name.replace(/\.(seg|tcpack|basemap)$/, '.keys.json')
+export const keysName = (name: string): string => name.replace(/\.(seg|tcpack|basemap|roads)$/, '.keys.json')
 /** The trusted keys of a case file (`undefined` when it has no `.keys.json`: it is read with no keys). */
 export function keysOf(root: string, name: string): Record<string, Uint8Array> | undefined {
   const path = join(root, keysName(name))
@@ -921,6 +921,60 @@ async function maps(): Promise<Map<string, Uint8Array>> {
   out.set('mapas/mapa-base-capa-4-cuenta-0.basemap', withLayer4([]))
   out.set('mapas/mapa-base-capa-4-punto-fuera.basemap', withLayer4([[2000, 2500], [9900, 2500], [2100, 2600]]))
   out.set('mapas/mapa-base-capa-5-se-salta.basemap', withB({ layer: encodeUvarints([1, 5, 3]) }))
+  // roads: a complement, not a segment (`catalog.md`, "The roads complement"): three nodes, two edges (one with two intermediate points, one with none)
+  const goodRoads = {
+    bbox: [800, 2200, 5200, 4300],
+    nx: encodeDeltas([1000, 2000, 3000]),
+    ny: encodeDeltas([2300, 3000, 4000]),
+    ea: encodeUvarints([0, 1]),
+    eb: encodeUvarints([1, 2]),
+    km10: encodeUvarints([125, 200]),
+    sure: encodeUvarints([3, 1]),
+    count: encodeUvarints([2, 0]),
+    x: encodeDeltas([1400, 1700]),
+    y: encodeDeltas([2500, 2800]),
+  }
+  const withR = (over: Record<string, unknown>, drop: string[] = []): Uint8Array => {
+    const doc: Record<string, unknown> = { ...goodRoads, ...over }
+    for (const key of drop) delete doc[key]
+    return base(doc)
+  }
+  out.set('mapas/caminos.roads', withR({}))
+  out.set('mapas/caminos-clave-extra.roads', withR({ name: 'a key a later version adds' }))
+  out.set('mapas/caminos-sin-tramos.roads', withR({ ea: encodeUvarints([]), eb: encodeUvarints([]), km10: encodeUvarints([]), sure: encodeUvarints([]), count: encodeUvarints([]), x: encodeDeltas([]), y: encodeDeltas([]) }))
+  out.set('mapas/caminos-borde-dentro.roads', withR({ nx: encodeDeltas([800, 2000, 5200]), ny: encodeDeltas([2200, 3000, 4300]) }))
+  out.set('mapas/caminos-no-deflate.roads', new Uint8Array([1, 2, 3, 4, 5]))
+  out.set('mapas/caminos-bytes-de-mas.roads', new Uint8Array([...withR({}), 0]))
+  out.set('mapas/caminos-cortado.roads', withR({}).subarray(0, withR({}).length - 4))
+  out.set('mapas/caminos-inflado-de-mas.roads', withR({ pad: new Uint8Array(8_400_000) }))
+  const deepRoads = encodeDeterministic({ ...goodRoads, zzzzzz: 0 } as never)
+  out.set('mapas/caminos-anidado-de-mas.roads', deflateRaw(new Uint8Array([...deepRoads.subarray(0, deepRoads.length - 1), ...new Uint8Array(70).fill(0x81), 1]), { level: 9 }))
+  out.set('mapas/caminos-cuerpo-no-es-mapa.roads', base([1, 2, 3] as never))
+  for (const key of Object.keys(goodRoads)) out.set(`mapas/caminos-sin-${key}.roads`, withR({}, [key]))
+  out.set('mapas/caminos-bbox-invertido.roads', withR({ bbox: [5200, 2200, 800, 4300] }))
+  out.set('mapas/caminos-bbox-de-3.roads', withR({ bbox: [800, 2200, 5200] }))
+  out.set('mapas/caminos-bbox-fuera-del-globo.roads', withR({ bbox: [800, 2200, 5200, 9100] }))
+  out.set('mapas/caminos-bbox-sur-mayor-que-norte.roads', withR({ bbox: [800, 4300, 5200, 2200] }))
+  out.set('mapas/caminos-bbox-texto.roads', withR({ bbox: 'text' }))
+  // a float in bbox, written by hand (the encoder refuses it): the first element, 800 (0x19 0x03 0x20), becomes the float64 800.5
+  const plainRoads = encodeDeterministic(goodRoads as never)
+  const roads800 = plainRoads.findIndex((b, i) => b === 0x19 && plainRoads[i + 1] === 0x03 && plainRoads[i + 2] === 0x20)
+  const roadsFloat = new Uint8Array(8)
+  new DataView(roadsFloat.buffer).setFloat64(0, 800.5, false)
+  out.set('mapas/caminos-bbox-decimal.roads', deflateRaw(new Uint8Array([...plainRoads.subarray(0, roads800), 0xfb, ...roadsFloat, ...plainRoads.subarray(roads800 + 3)]), { level: 9 }))
+  out.set('mapas/caminos-nx-texto.roads', withR({ nx: 'abc' }))
+  out.set('mapas/caminos-nx-ny-distintos.roads', withR({ ny: encodeDeltas([2300, 3000]) }))
+  out.set('mapas/caminos-columnas-de-largo-distinto.roads', withR({ ea: encodeUvarints([0]) }))
+  out.set('mapas/caminos-nudo-a-fuera-de-rango.roads', withR({ ea: encodeUvarints([3, 1]) }))
+  out.set('mapas/caminos-nudo-b-fuera-de-rango.roads', withR({ eb: encodeUvarints([1, 3]) }))
+  out.set('mapas/caminos-tramo-a-si-mismo.roads', withR({ eb: encodeUvarints([0, 2]) }))
+  out.set('mapas/caminos-sure-0.roads', withR({ sure: encodeUvarints([0, 1]) }))
+  out.set('mapas/caminos-sure-4.roads', withR({ sure: encodeUvarints([3, 4]) }))
+  out.set('mapas/caminos-km-0.roads', withR({ km10: encodeUvarints([125, 0]) }))
+  out.set('mapas/caminos-x-corta.roads', withR({ x: encodeDeltas([1400]) }))
+  out.set('mapas/caminos-y-larga.roads', withR({ y: encodeDeltas([2500, 2800, 2900]) }))
+  out.set('mapas/caminos-nudo-fuera.roads', withR({ nx: encodeDeltas([1000, 2000, 5300]) }))
+  out.set('mapas/caminos-punto-fuera.roads', withR({ x: encodeDeltas([1400, 5300]) }))
   // geo: more defects, and the limits of the globe, which are valid
   const only = (key: 'lat' | 'lon' | 'sure' | 'form', id: string, value: number) => ({ [key]: (i: string) => (i === id ? value : (geo[i]?.[key] ?? 0)) })
   out.set('mapas/geo-latitud-negativa-fuera.seg', await write(withX({ geo: geoOf(only('lat', 'lug:jerusalem', -9001)) })))
@@ -1023,10 +1077,11 @@ export function expectedText(output: unknown): string {
   return `${indented(data, '')}\n`
 }
 
-const expectedName = (name: string): string => name.replace(/\.(seg|tcpack|basemap)$/, '.expected.json')
+const expectedName = (name: string): string => name.replace(/\.(seg|tcpack|basemap|roads)$/, '.expected.json')
 
-/** What the reader says of a case file: a `.basemap` is a complement (`catalog.md`), anything else a segment or a transfer file. */
+/** What the reader says of a case file: a `.basemap` or a `.roads` is a complement (`catalog.md`), anything else a segment or a transfer file. */
 export async function outputOfFile(name: string, bytes: Uint8Array, options: Parameters<typeof readerOutput>[1] = {}): Promise<unknown> {
+  if (name.endsWith('.roads')) return roadsOutput(bytes)
   return name.endsWith('.basemap') ? basemapOutput(bytes) : readerOutput(bytes, options)
 }
 

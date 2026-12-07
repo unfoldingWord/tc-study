@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import type { Basemap } from '@bt-synergy/language-pack-v3'
-import { clampScale, drawMap, fit, LIGHT_THEME, MAX_SCALE, type MapPoint, minScale, project, unproject } from './drawMap'
+import type { Basemap, Roads } from '@bt-synergy/language-pack-v3'
+import { clampScale, drawMap, fit, LIGHT_THEME, MAX_SCALE, type MapPoint, minScale, project, type Theme, unproject } from './drawMap'
 
 // A small basemap of the test (not the real one: a change of the real map must not break this test): a land square, a lake, a river
 const BASE: Basemap = {
@@ -329,5 +329,55 @@ describe('reference points', () => {
   test('a small map like Jonah 1, in light and dark, is the saved text', () => {
     expect(drawMap({ points: JONAH, basemap: BASE, summary: 'Jonás 1', width: 360, height: 240 })).toMatchSnapshot('light')
     expect(drawMap({ points: JONAH, basemap: BASE, summary: 'Jonás 1', width: 360, height: 240, theme: DARK })).toMatchSnapshot('dark')
+  })
+})
+
+// A small road graph of the test: a certain road and a hypothetical one inside the frame of POINTS, and one far away
+const ROADS: Roads = {
+  bbox: [3000, 3000, 9000, 3700],
+  nodes: [[3500, 3170], [3560, 3200], [3520, 3250], [8000, 3000], [8100, 3100]],
+  edges: [
+    { a: 0, b: 1, km: 10, sure: 3, points: [[3500, 3170], [3530, 3185], [3560, 3200]] },
+    { a: 0, b: 2, km: 10, sure: 1, points: [[3500, 3170], [3520, 3250]] },
+    { a: 3, b: 4, km: 10, sure: 3, points: [[8000, 3000], [8100, 3100]] },
+  ],
+}
+
+describe('drawMap roads', () => {
+  test('without roads the SVG is the one of before (no road class)', () => {
+    expect(drawMap({ points: POINTS, basemap: BASE, summary: S })).not.toContain('map-road')
+  })
+  test('roads draw map-road and map-road-unsure, after the basemap and before the route and the dots', () => {
+    const a = drawMap({ points: POINTS, route: ['lug:jerusalem', 'lug:damascus'], basemap: BASE, roads: ROADS, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
+    expect(a).toContain(`class="map-road" fill="none" stroke="${LIGHT_THEME.road}"`)
+    expect(a).toContain(`class="map-road-unsure" fill="none" stroke="${LIGHT_THEME.roadUnsure}"`)
+    expect(a).toMatch(/class="map-road-unsure"[^>]*stroke-dasharray/)
+    const at = (s: string): number => a.indexOf(s)
+    expect(at('class="map-river"')).toBeLessThan(at('class="map-road"'))
+    expect(at('class="map-road"')).toBeLessThan(at('class="map-route"'))
+    expect(at('class="map-road-unsure"')).toBeLessThan(at('class="map-route"'))
+    expect(at('class="map-road"')).toBeLessThan(at('class="map-dot'))
+  })
+  test('an edge entirely outside the frame is not drawn', () => {
+    const a = drawMap({ points: POINTS, roads: ROADS, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
+    // the far certain edge is the only sure-3 one besides the near one: a single path holds only the near one
+    const tag = a.match(/<path[^>]*class="map-road"[^>]*>/)
+    expect(tag).not.toBeNull()
+    const d = tag![0].match(/ d="([^"]*)"/)
+    expect(d).not.toBeNull()
+    expect((d![1].match(/M/g) ?? []).length).toBe(1)
+    const none = drawMap({ points: POINTS, roads: { ...ROADS, edges: [ROADS.edges[2]] }, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
+    expect(none).not.toContain('map-road')
+  })
+  test('roads without a basemap are still drawn', () => {
+    expect(drawMap({ points: POINTS, roads: ROADS, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })).toContain('class="map-road"')
+  })
+  test('a theme without road uses the default colour and does not throw', () => {
+    const old: Theme = { ...LIGHT_THEME }
+    delete old.road
+    delete old.roadUnsure
+    const a = drawMap({ points: POINTS, roads: ROADS, theme: old, frame: { lat: 31.9, lon: 35.2, scale: 600, width: 360, height: 240 }, summary: S })
+    expect(a).toContain(`stroke="${LIGHT_THEME.road}"`)
+    expect(a).toContain(`stroke="${LIGHT_THEME.roadUnsure}"`)
   })
 })

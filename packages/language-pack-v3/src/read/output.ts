@@ -21,6 +21,7 @@ import { checkSignatures } from '../sign'
 import { readTransfer } from '../transfer'
 import { ART_TABLES, artView } from './art'
 import { decodeBasemap } from './basemap'
+import { decodeRoads } from './roads'
 import { OBSIMG_TABLES, obsimgView } from './obsimg'
 import { BOOK_TABLES, bookView } from './book'
 import { CATALOG_TABLES, catalogView } from './catalog'
@@ -374,6 +375,20 @@ export async function readerOutput(bytes: Uint8Array, options: ReaderOptions = {
 export function basemapOutput(bytes: Uint8Array): unknown {
   try {
     return sortKeys(decodeBasemap(bytes))
+  } catch (error) {
+    if (error instanceof FormatError) return { error: error.code }
+    throw error
+  }
+}
+
+/**
+ * The reader output of a `roads` complement file (`catalog.md`, "The roads complement"; `spec/tests/README.md`, "Reader output"): `{bbox, nodes: [[x, y], ...],
+ * edges: [{a, b, km10, sure, points: [[x, y], ...]}, ...]}` in degrees x 100 (the canonical text has integers only, so the length is `km10`, tenths of km, as on the wire), or `{ error: code }` (`E_INFLATE`, `E_LIMIT`, `E_BODY`). The conformance cases name such a file `*.roads`.
+ */
+export function roadsOutput(bytes: Uint8Array): unknown {
+  try {
+    const roads = decodeRoads(bytes)
+    return sortKeys({ bbox: roads.bbox, nodes: roads.nodes, edges: roads.edges.map(({ km, ...edge }) => ({ ...edge, km10: Math.round(km * 10) })) })
   } catch (error) {
     if (error instanceof FormatError) return { error: error.code }
     throw error

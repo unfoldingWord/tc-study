@@ -331,6 +331,13 @@ describe('buildCatalog', () => {
     await expect(build({ about, resources: [resource(TN)], complements: [basemap(30), basemap(32)] })).rejects.toThrow('at most one complement of kind "basemap"')
   })
 
+  test('a catalog lists at most one complement of kind roads: a second is an error (a reader does not reject it)', async () => {
+    const roads = (n: number): Complement => ({ kind: 'roads', id: bytesOfHex(fingerprint(n)), size: 5, media: 'application/cbor', version: '1' })
+    const one = await build({ about, resources: [resource(TN)], complements: [roads(40), { kind: 'images', id: bytesOfHex(fingerprint(41)), size: 5, media: 'application/zip', version: '1' }] })
+    expect(catalogView((await readSegment(one.bytes, { known: CATALOG_TABLES })).seg).complements?.map((c) => c.kind)).toEqual(['images', 'roads'])
+    await expect(build({ about, resources: [resource(TN)], complements: [roads(40), roads(42)] })).rejects.toThrow('at most one complement of kind "roads"')
+  })
+
   test('the common catalog has no lang; a catalog may have no requires and no complements', async () => {
     const orig = (await titus()).built[1]
     const catalog = await buildCatalog({

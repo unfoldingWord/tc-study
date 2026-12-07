@@ -516,6 +516,15 @@ export type TopicsPlaces = TopicsPeople
 export type Basemap = { bbox: [west: number, south: number, east: number, north: number]; paths: BasemapPath[] }
 export type BasemapPath = { layer: 1 | 2 | 3; points: [x: number, y: number][] }
 
+/**
+ * The bytes of the complement kind `roads`, version 1, as a model (`catalog.md`, "The roads complement"): a graph of Roman roads. `bbox` is
+ * `[west, south, east, north]` in degrees x 100; `nodes` are `[lon, lat]` x 100 inside it. Each edge joins node `a` to node `b` (different),
+ * `km` is its length measured on the unsimplified trace, `sure` how sure the road is (1 hypothetical, 2 conjectured, 3 certain) and `points`
+ * its trace from `a` to `b`, with both nodes as first and last point.
+ */
+export type RoadEdge = { a: number; b: number; km: number; sure: 1 | 2 | 3; points: [number, number][] }
+export type Roads = { bbox: [west: number, south: number, east: number, north: number]; nodes: [number, number][]; edges: RoadEdge[] }
+
 /** The part of one book: the verses each topic's alignment names were taken from. */
 export type TopicsPart = { lang: string; part: string; names?: VerseLists }
 

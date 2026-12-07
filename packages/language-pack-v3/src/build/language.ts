@@ -64,6 +64,7 @@ import { chunksOfText, chunksTable } from './topics/chunks'
 import { parseObsFrames } from '../source/obsFrames'
 import { buildXtopics, chapterLengths, type MapsInput, type TwName, type XtopicsSources } from './topics/xtopics'
 import { buildBasemap } from './basemap'
+import { buildRoads, ROADS_LICENSE, ROADS_TOLERANCE } from './roads'
 import BORN_DIED_EXCLUDE from './topics/born-died-exclude.json'
 import PLACE_NAMES from './topics/place-names.json'
 import ROUTES from './topics/routes.json'
@@ -668,6 +669,8 @@ export async function buildCommon(o: {
       openbible: string
       acaiPlaces: string
       basemap?: { land: Uint8Array; lakes: Uint8Array; rivers: Uint8Array }
+      /** The GeoJSON of Itiner-e (`itinere/itinere_roads.geojson`): gives the complement `roads`. */
+      roads?: Uint8Array
       /** The builder's lists in place of the bundled ones (`routes.json`, `born-died-exclude.json`, `place-names.json`): for tests with a subset of the sources. */
       lists?: Pick<MapsInput, 'routes' | 'exclude' | 'placeNames'>
     }
@@ -929,6 +932,10 @@ export async function buildCommon(o: {
   if (o.topics?.maps?.basemap !== undefined) {
     const built = buildBasemap(o.topics.maps.basemap, report)
     complements.push({ complement: { kind: 'basemap', id: built.id, size: built.bytes.length, media: 'application/cbor', version: '1', license: BASEMAP_LICENSE }, bytes: built.bytes })
+  }
+  if (o.topics?.maps?.roads !== undefined) {
+    const built = buildRoads(o.topics.maps.roads, ROADS_TOLERANCE, report)
+    complements.push({ complement: { kind: 'roads', id: built.id, size: built.bytes.length, media: 'application/cbor', version: '1', license: ROADS_LICENSE }, bytes: built.bytes })
   }
   segments.sort(compareSegments)
   const resources = [...catalogResources(listed, used), ...extra].sort((a, b) => compareCodePoints(a.key, b.key))

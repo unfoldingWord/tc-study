@@ -133,6 +133,7 @@ describe('what was drawn, read back', () => {
         points: [...many, P('lug:q', 31.15, 35.15, 'Q'), P('lug:r', 31.1, 35.1, 'R', { badge: '1<2', sure: 2 }), P('lug:s', 31.11, 35.12, 'S', { form: 2 })],
         route: ['lug:r', 'lug:s'],
         basemap: SCENE,
+        roads: { bbox: [3400, 3000, 3600, 3200], nodes: [[3500, 3110], [3520, 3120], [3510, 3105]], edges: [{ a: 0, b: 1, km: 3, sure: 3, points: [[3500, 3110], [3520, 3120]] }, { a: 0, b: 2, km: 3, sure: 1, points: [[3500, 3110], [3510, 3105]] }] },
         frame: { lat: 31.1, lon: 35.1, scale: 800, width: 360, height: 240 },
         theme: { ...LIGHT_THEME, [key]: hostile },
         summary: 'a "quoted" <summary>',

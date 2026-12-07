@@ -346,7 +346,7 @@ function topicTexts(dir: string) {
     frames,
     // ACAI's people, trimmed by fetch-topic-sources (`acai/people.json`): gender, same-as (common) and the people table (language)
     acai: text(join(dir, 'acai', 'people.json')),
-    // The maps (E1): OpenBible.info, ACAI's places and the three Natural Earth zips. A topics folder without `openbible/` builds as before, with no maps.
+    // The maps (E1): OpenBible.info, ACAI's places and the three Natural Earth zips and, if fetched, Itiner-e's roads. A topics folder without `openbible/` builds as before, with no maps.
     ...(existsSync(join(dir, 'openbible', 'ancient.jsonl'))
       ? {
           maps: {
@@ -357,6 +357,8 @@ function topicTexts(dir: string) {
               lakes: new Uint8Array(readFileSync(join(dir, 'naturalearth', 'ne_10m_lakes.zip'))),
               rivers: new Uint8Array(readFileSync(join(dir, 'naturalearth', 'ne_10m_rivers_lake_centerlines.zip'))),
             },
+            // Itiner-e (the `roads` complement): only when the pinned file was fetched
+            ...(existsSync(join(dir, 'itinere', 'itinere_roads.geojson')) ? { roads: new Uint8Array(readFileSync(join(dir, 'itinere', 'itinere_roads.geojson'))) } : {}),
           },
         }
       : {}),
@@ -448,7 +450,7 @@ type Common = {
   report: string[]
   published: boolean
   core?: Segment
-  /** The complements the common catalog lists (the `basemap`), with their bytes. */
+  /** The complements the common catalog lists (the `basemap` and the `roads`), with their bytes. */
   complements?: { complement: { kind: string; id: Uint8Array }; bytes: Uint8Array }[]
 }
 
@@ -655,7 +657,7 @@ async function build(o: Options, io: Io, deps?: ObsImagesDeps): Promise<void> {
   for (const segment of [...common.segments, ...built.segments]) await writeFile(join(o.out, 'segments', `${segment.id}.seg`), segment.bytes)
   if (common.catalog !== undefined) await writeFile(join(o.out, 'catalog-common.seg'), common.catalog.bytes)
   else await rm(join(o.out, 'catalog-common.seg'), { force: true })
-  // The complements of the common catalog (the `basemap`), under the hex of their sha256: not segments, so not in segments/
+  // The complements of the common catalog (the `basemap` and the `roads`), under the hex of their sha256: not segments, so not in segments/
   await rm(join(o.out, 'complements'), { recursive: true, force: true })
   if (common.complements !== undefined && common.complements.length > 0) {
     await mkdir(join(o.out, 'complements'), { recursive: true })
